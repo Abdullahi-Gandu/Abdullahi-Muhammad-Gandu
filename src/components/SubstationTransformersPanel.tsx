@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Layers,
   Thermometer,
@@ -6,12 +6,15 @@ import {
   Wind,
   Gauge,
   BatteryCharging,
-  ShieldAlert,
   ArrowUp,
   ArrowDown,
   CheckCircle2,
+  RefreshCw,
+  Edit3,
 } from 'lucide-react';
 import { useDispatch } from '../context/DispatchContext';
+import { TransformerUnit } from '../types/dispatch';
+import { ReplaceTransformerModal } from './ReplaceTransformerModal';
 
 export const SubstationTransformersPanel: React.FC = () => {
   const {
@@ -19,7 +22,17 @@ export const SubstationTransformersPanel: React.FC = () => {
     adjustTransformerTap,
     toggleCoolingFans,
     metrics,
+    openParamsModal,
   } = useDispatch();
+
+  const [replacingTx, setReplacingTx] = useState<TransformerUnit | null>(null);
+
+  const totalPowerMVA = transformers
+    .filter((t) => t.highKV >= 100)
+    .reduce((sum, t) => sum + t.ratingMVA, 0);
+  const totalInjectionMVA = transformers
+    .filter((t) => t.highKV < 100)
+    .reduce((sum, t) => sum + t.ratingMVA, 0);
 
   return (
     <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col font-mono">
@@ -30,9 +43,18 @@ export const SubstationTransformersPanel: React.FC = () => {
             FutureX Substation Power & Injection Transformers (132/33kV & 33/11kV)
           </h2>
         </div>
-        <span className="text-[11px] text-slate-400">
-          Total Transformation: 2 x 60MVA (132/33kV) + 2 x 15MVA (33/11kV)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-slate-400">
+            Total Transformation: {totalPowerMVA}MVA (132/33kV) + {totalInjectionMVA}MVA (33/11kV)
+          </span>
+          <button
+            onClick={openParamsModal}
+            className="px-2.5 py-1 rounded bg-sky-950 hover:bg-sky-900 border border-sky-700 text-sky-300 text-[10px] font-bold uppercase tracking-wider transition flex items-center gap-1"
+          >
+            <Edit3 className="w-3 h-3" />
+            <span>Edit Parameters</span>
+          </button>
+        </div>
       </div>
 
       {/* Auxiliary DC and SF6 banner */}
@@ -41,7 +63,7 @@ export const SubstationTransformersPanel: React.FC = () => {
           <span className="text-slate-400 text-[10px] block">132kV SF6 GAS PRESSURE</span>
           <div className="text-base font-bold text-sky-400 flex items-center gap-1.5 mt-0.5">
             <Gauge className="w-4 h-4 text-sky-400" />
-            <span>6.2 bar (Normal)</span>
+            <span>{metrics.sf6GasPressureBar} bar ({metrics.sf6GasPressureBar >= 5.5 ? 'Normal' : 'Low'})</span>
           </div>
         </div>
 
@@ -217,11 +239,34 @@ export const SubstationTransformersPanel: React.FC = () => {
                     <span>Raise Tap</span>
                   </button>
                 </div>
+
+                {/* Replace / Upgrade Transformer Action */}
+                <button
+                  onClick={() => setReplacingTx(tx)}
+                  className={`mt-2 w-full py-1.5 px-2.5 rounded-lg text-[11px] font-bold uppercase tracking-wider border transition flex items-center justify-center gap-1.5 ${
+                    isCriticalTemp || tx.status !== 'NORMAL'
+                      ? 'bg-rose-600 hover:bg-rose-500 border-rose-500 text-white animate-pulse'
+                      : tx.loadPct > 80 || isHighTemp
+                      ? 'bg-amber-600 hover:bg-amber-500 border-amber-500 text-slate-950'
+                      : 'bg-slate-900 hover:bg-slate-800 border-slate-700 hover:border-amber-600 text-amber-300'
+                  }`}
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>
+                    {tx.status !== 'NORMAL' ? 'Replace Faulted Unit' : 'Replace / Upgrade MVA'}
+                  </span>
+                </button>
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Replace / Upgrade Transformer Modal */}
+      <ReplaceTransformerModal
+        transformer={replacingTx}
+        onClose={() => setReplacingTx(null)}
+      />
     </div>
   );
 };

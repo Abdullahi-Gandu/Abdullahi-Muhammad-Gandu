@@ -14,8 +14,9 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { useDispatch } from '../context/DispatchContext';
-import { AlertSeverity, DispatchAlert } from '../types/dispatch';
+import { AlertSeverity, DispatchAlert, SirenProfile } from '../types/dispatch';
 import { smsDispatcher } from '../utils/smsNotifier';
+import { SIREN_PROFILE_META } from '../utils/audioAlert';
 
 export const AlertsAndOutageLog: React.FC = () => {
   const {
@@ -26,6 +27,8 @@ export const AlertsAndOutageLog: React.FC = () => {
     notificationPermission,
     requestNotificationPermission,
     sendTestNotification,
+    activeSirenProfile,
+    testSirenProfile,
   } = useDispatch();
 
   const [filter, setFilter] = useState<'ALL' | 'UNACK' | 'CRITICAL'>('ALL');
@@ -165,6 +168,60 @@ export const AlertsAndOutageLog: React.FC = () => {
         </div>
       </div>
 
+      {/* Adaptive Fault Siren Profiles Bar */}
+      <div className="mt-2.5 p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Volume2 className="w-4 h-4 text-amber-400" />
+            <span className="font-bold text-slate-200 uppercase">
+              Adaptive Substation Siren Signatures
+            </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 font-bold">
+              Active Tone: {SIREN_PROFILE_META[activeSirenProfile].label}
+            </span>
+          </div>
+          <span className="text-[10px] text-slate-400">
+            Click any fault category to audition its distinct siren sound
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 text-[10px]">
+          {(
+            [
+              'TRIPPING',
+              'EARTH_FAULT',
+              'THUNDER_LIGHTNING',
+              'OVER_VOLTAGE',
+              'LOW_VOLTAGE',
+              'OVER_CURRENT',
+              'LOW_CURRENT',
+              'TRANSFORMER_FAULT',
+              'FREQUENCY_DRIFT',
+              'AUX_FAULT',
+            ] as SirenProfile[]
+          ).map((profile) => {
+            const meta = SIREN_PROFILE_META[profile];
+            const isCurrent = activeSirenProfile === profile;
+            return (
+              <button
+                key={profile}
+                type="button"
+                onClick={() => testSirenProfile(profile)}
+                title={meta.description}
+                className={`px-2 py-1 rounded border font-semibold transition flex items-center gap-1 cursor-pointer ${
+                  isCurrent
+                    ? 'bg-amber-600/25 border-amber-500 text-amber-200'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                <Volume2 className="w-3 h-3 text-sky-400" />
+                <span>{meta.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Filter Tabs */}
       <div className="flex gap-2 mt-4 pb-2 border-b border-slate-800/80 text-xs">
         <button
@@ -262,10 +319,18 @@ export const AlertsAndOutageLog: React.FC = () => {
                       {alert.details}
                     </p>
 
-                    <div className="flex items-center gap-3 mt-1.5 text-[10px] text-slate-400">
+                    <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[10px] text-slate-400">
                       <span>ID: {alert.id}</span>
                       <span>•</span>
                       <span>Target: {alert.equipmentId}</span>
+                      {alert.sirenProfile && (
+                        <>
+                          <span>•</span>
+                          <span className="text-amber-300">
+                            Siren: {SIREN_PROFILE_META[alert.sirenProfile]?.shortLabel || alert.sirenProfile}
+                          </span>
+                        </>
+                      )}
                       <span>•</span>
                       <span className={alert.acknowledged ? 'text-emerald-400' : 'text-rose-400 font-bold'}>
                         {alert.acknowledged ? 'ACKNOWLEDGED' : 'ACTION REQUIRED'}

@@ -5,6 +5,7 @@ import {
 } from './context/DispatchContext';
 import { DispatchHeader } from './components/DispatchHeader';
 import { GridOverviewCard } from './components/GridOverviewCard';
+import { FeederLoadTrendChart } from './components/FeederLoadTrendChart';
 import { SingleLineDiagram } from './components/SingleLineDiagram';
 import { FeedersOutagePanel } from './components/FeedersOutagePanel';
 import { SubstationTransformersPanel } from './components/SubstationTransformersPanel';
@@ -17,8 +18,15 @@ import { SimulationControlsModal } from './components/SimulationControlsModal';
 import { StatusProblemDetailsModal } from './components/StatusProblemDetailsModal';
 import { OperatorModal } from './components/OperatorModal';
 import { OperatorLoginModal } from './components/OperatorLoginModal';
+import { OperatorLoginDashboard } from './components/OperatorLoginDashboard';
+import { IndividualDirectoryDashboard } from './components/IndividualDirectoryDashboard';
 import { EditSmsModal } from './components/EditSmsModal';
+import { EditSubstationParamsModal } from './components/EditSubstationParamsModal';
+import { InconveniencesBreakdownPanel } from './components/InconveniencesBreakdownPanel';
+import { ReportsHubPanel } from './components/ReportsHubPanel';
+import { CommandMenuDrawer, ConsoleTabView } from './components/CommandMenuDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { MobileQrAuthView } from './components/MobileQrAuthView';
 import {
   Activity,
   Layers,
@@ -28,19 +36,12 @@ import {
   ClipboardList,
   Sliders,
   UserCheck,
-  FileText,
+  Menu,
+  KeyRound,
+  Users,
 } from 'lucide-react';
 
-type TabView =
-  | 'OVERVIEW'
-  | 'SLD'
-  | 'FEEDERS'
-  | 'TRANSFORMERS'
-  | 'LOGSHEET'
-  | 'OPERATORS'
-  | 'REPORTS'
-  | 'ALERTS'
-  | 'LOGS';
+type TabView = ConsoleTabView;
 
 function FutureXConsole() {
   const {
@@ -49,6 +50,8 @@ function FutureXConsole() {
     activeOperator,
     isStatusModalOpen,
     closeStatusModal,
+    isParamsModalOpen,
+    closeParamsModal,
     isSmsModalOpen,
     closeSmsModal,
     isOperatorModalOpen,
@@ -59,19 +62,24 @@ function FutureXConsole() {
 
   const [activeTab, setActiveTab] = useState<TabView>('OVERVIEW');
   const [isSimulationOpen, setIsSimulationOpen] = useState(false);
+  const [isCommandMenuOpen, setIsCommandMenuOpen] = useState(false);
+  const [focusedFeederId, setFocusedFeederId] = useState<string | null>(null);
 
   const unackAlertsCount = alerts.filter((a) => !a.acknowledged).length;
 
   return (
     <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans selection:bg-sky-500 selection:text-white">
-      {/* Top Header */}
+      {/* Pinned Top Header: Menu, Dashboard, Report, and 132/33/11KV SUBSTATION */}
       <DispatchHeader
-        onOpenSimulation={() => setIsSimulationOpen(true)}
-        onOpenLogModal={() => setActiveTab('LOGS')}
+        onOpenCommandMenu={() => setIsCommandMenuOpen(true)}
+        onOpenDashboard={() => setActiveTab('OVERVIEW')}
+        onOpenReport={() => setActiveTab('REPORTS')}
+        isDashboardActive={activeTab === 'OVERVIEW'}
+        isReportActive={activeTab === 'REPORTS' || activeTab === 'INCONVENIENCES'}
       />
 
-      {/* Navigation Bar (Desktop Tabs & Mobile Pills) */}
-      <nav className="bg-slate-950/90 border-b border-slate-800/90 sticky top-14 z-30 backdrop-blur-md">
+      {/* Secondary Navigation Tabs (Scrolls naturally below the pinned top bar) */}
+      <nav className="bg-slate-950/90 border-b border-slate-800/90">
         <div className="max-w-7xl mx-auto px-3 sm:px-5 flex items-center justify-between overflow-x-auto scrollbar-none py-1.5 sm:py-2 gap-2">
           <div className="flex items-center gap-1 sm:gap-2">
             <button
@@ -137,6 +145,32 @@ function FutureXConsole() {
               <span>OPERATOR LOGSHEET</span>
             </button>
 
+            {/* Dedicated Operator Authentication Dashboard Tab */}
+            <button
+              onClick={() => setActiveTab('LOGIN')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
+                activeTab === 'LOGIN'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+              <span>OPERATOR AUTHENTICATION</span>
+            </button>
+
+            {/* Dedicated Individual Information & Contact Directory Dashboard */}
+            <button
+              onClick={() => setActiveTab('DIRECTORY')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
+                activeTab === 'DIRECTORY'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 text-emerald-400" />
+              <span>INDIVIDUAL INFO</span>
+            </button>
+
             {/* Dedicated place for Operators: Name assignment & changes */}
             <button
               onClick={() => setActiveTab('OPERATORS')}
@@ -148,18 +182,6 @@ function FutureXConsole() {
             >
               <UserCheck className="w-3.5 h-3.5 text-sky-400" />
               <span>OPERATORS & ASSIGNMENT</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('REPORTS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition flex items-center gap-1.5 whitespace-nowrap ${
-                activeTab === 'REPORTS'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5 text-amber-400" />
-              <span>INDEPENDENT REPORT</span>
             </button>
 
             <button
@@ -202,15 +224,23 @@ function FutureXConsole() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4 pb-20 sm:pb-8">
-        {/* Top Macro HUD */}
-        <GridOverviewCard onNavigateToAlerts={() => setActiveTab('ALERTS')} />
+        {/* Top Macro HUD (hidden on standalone Operator Login & Individual Info Dashboards) */}
+        {activeTab !== 'LOGIN' && activeTab !== 'DIRECTORY' && (
+          <GridOverviewCard onNavigateToAlerts={() => setActiveTab('ALERTS')} />
+        )}
 
         {/* Tab-Specific Views */}
         {activeTab === 'OVERVIEW' && (
           <div className="space-y-4">
+            <FeederLoadTrendChart />
             <SingleLineDiagram />
-            <FeedersOutagePanel />
+            <FeedersOutagePanel
+              focusedFeederId={focusedFeederId}
+              onClearFocus={() => setFocusedFeederId(null)}
+              onOpenCommandMenu={() => setIsCommandMenuOpen(true)}
+            />
             <SubstationTransformersPanel />
+            <InconveniencesBreakdownPanel onNavigateToTransformers={() => setActiveTab('TRANSFORMERS')} />
             <ElectricalLogsheetPanel />
             <OperatorRosterPanel />
             <IndependentOperatorReport />
@@ -221,13 +251,21 @@ function FutureXConsole() {
         {activeTab === 'SLD' && (
           <div className="space-y-4">
             <SingleLineDiagram />
-            <FeedersOutagePanel />
+            <FeedersOutagePanel
+              focusedFeederId={focusedFeederId}
+              onClearFocus={() => setFocusedFeederId(null)}
+              onOpenCommandMenu={() => setIsCommandMenuOpen(true)}
+            />
           </div>
         )}
 
         {activeTab === 'FEEDERS' && (
           <div className="space-y-4">
-            <FeedersOutagePanel />
+            <FeedersOutagePanel
+              focusedFeederId={focusedFeederId}
+              onClearFocus={() => setFocusedFeederId(null)}
+              onOpenCommandMenu={() => setIsCommandMenuOpen(true)}
+            />
           </div>
         )}
 
@@ -243,15 +281,30 @@ function FutureXConsole() {
           </div>
         )}
 
+        {activeTab === 'LOGIN' && (
+          <div className="space-y-4">
+            <OperatorLoginDashboard
+              onOpenReport={() => setActiveTab('REPORTS')}
+              onOpenRoster={() => setActiveTab('OPERATORS')}
+            />
+          </div>
+        )}
+
+        {activeTab === 'DIRECTORY' && (
+          <div className="space-y-4">
+            <IndividualDirectoryDashboard />
+          </div>
+        )}
+
         {activeTab === 'OPERATORS' && (
           <div className="space-y-4">
             <OperatorRosterPanel />
           </div>
         )}
 
-        {activeTab === 'REPORTS' && (
+        {(activeTab === 'REPORTS' || activeTab === 'INCONVENIENCES') && (
           <div className="space-y-4">
-            <IndependentOperatorReport />
+            <ReportsHubPanel onNavigateToTransformers={() => setActiveTab('TRANSFORMERS')} />
           </div>
         )}
 
@@ -324,16 +377,6 @@ function FutureXConsole() {
         </button>
 
         <button
-          onClick={() => setActiveTab('REPORTS')}
-          className={`flex flex-col items-center py-1 px-1.5 rounded text-[10px] ${
-            activeTab === 'REPORTS' ? 'text-sky-400 font-bold' : 'text-slate-400'
-          }`}
-        >
-          <FileText className="w-4 h-4 mb-0.5" />
-          <span>Report</span>
-        </button>
-
-        <button
           onClick={() => setActiveTab('ALERTS')}
           className={`flex flex-col items-center py-1 px-1.5 rounded text-[10px] relative ${
             activeTab === 'ALERTS' ? 'text-sky-400 font-bold' : 'text-slate-400'
@@ -347,7 +390,25 @@ function FutureXConsole() {
             </span>
           )}
         </button>
+
+        <button
+          onClick={() => setIsCommandMenuOpen(true)}
+          className="flex flex-col items-center py-1 px-1.5 rounded text-[10px] text-sky-400 font-bold"
+        >
+          <Menu className="w-4 h-4 mb-0.5" />
+          <span>Menu</span>
+        </button>
       </nav>
+
+      {/* Master SCADA Command & Feeder Menu Drawer */}
+      <CommandMenuDrawer
+        isOpen={isCommandMenuOpen}
+        onClose={() => setIsCommandMenuOpen(false)}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenSimulation={() => setIsSimulationOpen(true)}
+        onFocusFeeder={(feederId) => setFocusedFeederId(feederId)}
+      />
 
       {/* Simulation Controls Modal */}
       <SimulationControlsModal
@@ -379,6 +440,12 @@ function FutureXConsole() {
         onClose={closeSmsModal}
       />
 
+      {/* Edit FutureX Substation Electrical Parameters Modal */}
+      <EditSubstationParamsModal
+        isOpen={isParamsModalOpen}
+        onClose={closeParamsModal}
+      />
+
       {/* Offline Status Toast */}
       <OfflineIndicator />
     </div>
@@ -386,6 +453,29 @@ function FutureXConsole() {
 }
 
 export default function App() {
+  const [qrParams, setQrParams] = useState<{ challengeId: string; nonce: string } | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const challengeId = params.get('qrAuth');
+    const nonce = params.get('nonce');
+    if (challengeId && nonce) {
+      return { challengeId, nonce };
+    }
+    return null;
+  });
+
+  if (qrParams) {
+    return (
+      <MobileQrAuthView
+        challengeId={qrParams.challengeId}
+        nonce={qrParams.nonce}
+        onExitToDashboard={() => {
+          window.history.replaceState({}, '', window.location.pathname);
+          setQrParams(null);
+        }}
+      />
+    );
+  }
+
   return (
     <DispatchProvider>
       <FutureXConsole />

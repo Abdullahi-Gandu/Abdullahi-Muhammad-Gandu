@@ -8,6 +8,15 @@ export interface OperatorProfile {
   role: 'Lead Despatch Engineer' | 'Duty System Operator' | 'Switchyard Tech' | 'Protection Engineer' | 'Control Room Operator';
   shift: 'Morning Shift (06:00 - 14:00)' | 'Afternoon Shift (14:00 - 22:00)' | 'Night Shift (22:00 - 06:00)';
   phone?: string;
+  alternatePhone?: string;
+  email?: string;
+  department?: string;
+  address?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  certification?: string;
+  dateJoined?: string;
+  notes?: string;
   avatarColor: string;
   pin: string; // Confidential login PIN / passcode (e.g. '1234')
   badgeNumber?: string;
@@ -122,6 +131,19 @@ export interface ElectricalHourlyLog {
   remarks: string;
 }
 
+export type SirenProfile =
+  | 'TRIPPING'
+  | 'EARTH_FAULT'
+  | 'OVER_VOLTAGE'
+  | 'LOW_VOLTAGE'
+  | 'OVER_CURRENT'
+  | 'LOW_CURRENT'
+  | 'THUNDER_LIGHTNING'
+  | 'TRANSFORMER_FAULT'
+  | 'FREQUENCY_DRIFT'
+  | 'AUX_FAULT'
+  | 'CRITICAL';
+
 export interface DispatchAlert {
   id: string;
   timestamp: string;
@@ -133,6 +155,7 @@ export interface DispatchAlert {
   acknowledged: boolean;
   cleared: boolean;
   autoShedTriggered?: boolean;
+  sirenProfile?: SirenProfile;
 }
 
 export interface DispatchLogEntry {
@@ -144,6 +167,19 @@ export interface DispatchLogEntry {
   equipment: string;
   details: string;
   category: 'DISPATCH' | 'PROTECTION' | 'OUTAGE' | 'COMMUNICATION' | 'ALARM_ACK' | 'PARAM_CHANGE';
+}
+
+export interface SubstationElectricalParams {
+  incomingVoltage132kV: number;
+  busVoltage33kVOffset: number;
+  busVoltage11kVAOffset: number;
+  busVoltage11kVBOffset: number;
+  baseFrequencyHz: number;
+  ambientTempC: number;
+  stationBatteryVoltDC: number;
+  sf6GasPressureBar: number;
+  powerFactorOverride: number | null;
+  txLossMW: number;
 }
 
 export interface SubstationMetrics {
@@ -162,8 +198,47 @@ export interface SubstationMetrics {
   powerFactor: number;
   ambientTempC: number;
   stationBatteryVoltDC: number;
+  sf6GasPressureBar: number;
   gridStatus: GridStatus;
   outageCount: number;
   criticalAlertCount: number;
   activeOperator: OperatorProfile;
+}
+
+export type InconvenienceCategory =
+  | 'TRIPPING'
+  | 'OVER_VOLTAGE'
+  | 'LOW_VOLTAGE'
+  | 'OVER_CURRENT'
+  | 'LOW_CURRENT'
+  | 'THUNDER_LIGHTNING'
+  | 'TRANSFORMER_FAULT'
+  | 'EARTH_FAULT'
+  | 'FREQUENCY_DRIFT'
+  | 'SF6_LOW'
+  | 'BATTERY_LOW'
+  | 'OTHER';
+
+export type InconvenienceScope = 'LINE' | 'TRANSFORMER' | 'BUSBAR' | 'WEATHER';
+
+export interface InconvenienceRecord {
+  id: string;
+  timestamp: string;
+  date: string;
+  category: InconvenienceCategory;
+  scope: InconvenienceScope;
+  equipmentId: string;
+  equipmentName: string;
+  severity: AlertSeverity;
+  measuredValue: string;
+  nominalLimit: string;
+  impactSummary: string;
+  affectedCustomers: number;
+  lostMW: number;
+  rootCause: string;
+  recommendedAction: string;
+  status: 'ACTIVE' | 'RESOLVED';
+  resolvedAt?: string;
+  resolvedBy?: string;
+  isLiveTelemetry?: boolean;
 }

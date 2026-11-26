@@ -20,9 +20,11 @@ import {
   Copy,
   PlusCircle,
   FileCheck,
+  FileDown,
 } from 'lucide-react';
 import { useDispatch } from '../context/DispatchContext';
 import { OperatorProfile, ElectricalHourlyLog, DispatchLogEntry } from '../types/dispatch';
+import { csvEscape, exportOperatorReportPDF } from '../utils/reportExporter';
 
 export const IndependentOperatorReport: React.FC = () => {
   const {
@@ -107,48 +109,96 @@ export const IndependentOperatorReport: React.FC = () => {
     window.print();
   };
 
-  // Export CSV function
+  // Download CSV function (UTF-8 Blob)
   const handleExportCSV = () => {
     const reportDate = new Date().toISOString().slice(0, 10);
-    let csvContent = 'data:text/csv;charset=utf-8,';
+    const lines: string[] = [];
+    const pushRow = (cells: (string | number | boolean | null | undefined)[]) =>
+      lines.push(cells.map((c) => csvEscape(c)).join(','));
 
-    // Header metadata
-    csvContent += `FUTUREX 132/33kV SUBSTATION - INDEPENDENT OPERATOR REPORT\r\n`;
-    csvContent += `Operator Name,${targetOperator.name}\r\n`;
-    csvContent += `Operator ID,${targetOperator.id}\r\n`;
-    csvContent += `Role,${targetOperator.role}\r\n`;
-    csvContent += `Shift,${targetOperator.shift}\r\n`;
-    csvContent += `Badge Number,${targetOperator.badgeNumber || 'TCN-FX-REG'}\r\n`;
-    csvContent += `Report Generated Date,${new Date().toLocaleString()}\r\n`;
-    csvContent += `SMS Dispatch Gateway,${smsRecipient}\r\n\r\n`;
+    pushRow(['FUTUREX 132/33/11KV SUBSTATION - INDEPENDENT OPERATOR REPORT']);
+    pushRow(['Operator Name', targetOperator.name]);
+    pushRow(['Operator ID', targetOperator.id]);
+    pushRow(['Role', targetOperator.role]);
+    pushRow(['Shift', targetOperator.shift]);
+    pushRow(['Badge Number', targetOperator.badgeNumber || 'TCN-FX-REG']);
+    pushRow(['Report Generated Date', new Date().toLocaleString()]);
+    pushRow(['SMS Dispatch Gateway', smsRecipient]);
+    lines.push('');
 
-    // Hourly Parameter Logs Section
-    csvContent += `HOURLY ELECTRICAL PARAMETER LOGS RECORDED BY OPERATOR\r\n`;
-    csvContent += `Date,Time,132kV Bus (kV),33kV Bus (kV),11kV Bus A (kV),11kV Bus B (kV),Frequency (Hz),Total Load (MW),Ambient Temp (C),T1 Winding (C),T2 Winding (C),Battery (V DC),SF6 (bar),Remarks\r\n`;
+    pushRow(['HOURLY ELECTRICAL PARAMETER LOGS RECORDED BY OPERATOR']);
+    pushRow([
+      'Date',
+      'Time',
+      '132kV Bus (kV)',
+      '33kV Bus (kV)',
+      '11kV Bus A (kV)',
+      '11kV Bus B (kV)',
+      'Frequency (Hz)',
+      'Total Load (MW)',
+      'Ambient Temp (C)',
+      'T1 Winding (C)',
+      'T2 Winding (C)',
+      'Battery (V DC)',
+      'SF6 (bar)',
+      'Remarks',
+    ]);
 
     operatorHourlyLogs.forEach((l) => {
-      csvContent += `"${l.date}","${l.timestamp}",${l.voltage132kV},${l.voltage33kV},${l.voltage11kVBusA},${l.voltage11kVBusB},${l.frequencyHz},${l.totalLoadMW},${l.ambientTempC},${l.t1WindingTempC},${l.t2WindingTempC},${l.stationBatteryVoltDC},${l.sf6GasPressureBar},"${l.remarks.replace(/"/g, '""')}"\r\n`;
+      pushRow([
+        l.date,
+        l.timestamp,
+        l.voltage132kV,
+        l.voltage33kV,
+        l.voltage11kVBusA,
+        l.voltage11kVBusB,
+        l.frequencyHz,
+        l.totalLoadMW,
+        l.ambientTempC,
+        l.t1WindingTempC,
+        l.t2WindingTempC,
+        l.stationBatteryVoltDC,
+        l.sf6GasPressureBar,
+        l.remarks,
+      ]);
     });
 
-    csvContent += `\r\n`;
-    // Switching & Audit Trail Section
-    csvContent += `DISPATCH & SWITCHING ACTIONS AUDIT TRAIL BY OPERATOR\r\n`;
-    csvContent += `Timestamp,Category,Equipment,Action,Details\r\n`;
-
+    lines.push('');
+    pushRow(['DISPATCH & SWITCHING ACTIONS AUDIT TRAIL BY OPERATOR']);
+    pushRow(['Timestamp', 'Category', 'Equipment', 'Action', 'Details']);
     operatorLogs.forEach((l) => {
-      csvContent += `"${l.timestamp}","${l.category}","${l.equipment}","${l.action}","${l.details.replace(/"/g, '""')}"\r\n`;
+      pushRow([l.timestamp, l.category, l.equipment, l.action, l.details]);
     });
 
-    csvContent += `\r\n`;
-    csvContent += `Handover Remarks,"${handoverNotes.replace(/"/g, '""')}"\r\n`;
+    lines.push('');
+    pushRow(['Handover Remarks', handoverNotes]);
 
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `FutureX_Report_${targetOperator.id}_${reportDate}.csv`);
+    link.href = url;
+    link.setAttribute('download', `FutureX_Operator_Report_${targetOperator.id}_${reportDate}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Download PDF function
+  const handleDownloadPDF = () => {
+    exportOperatorReportPDF({
+      operator: targetOperator,
+      shiftFilter,
+      metrics,
+      feeders,
+      hourlyLogs: operatorHourlyLogs,
+      dispatchLogs: operatorLogs,
+      breakerOpsCount: breakerOperations.length,
+      alarmsCount: alarmsAcknowledged.length,
+      handoverNotes,
+      smsRecipient,
+    });
   };
 
   // Copy plain text summary for dispatch WhatsApp / SMS
@@ -193,7 +243,7 @@ ${handoverNotes}`;
       frequencyHz: metrics.frequencyHz,
       ambientTempC: metrics.ambientTempC,
       stationBatteryVoltDC: metrics.stationBatteryVoltDC,
-      sf6GasPressureBar: 6.2,
+      sf6GasPressureBar: metrics.sf6GasPressureBar,
       t1OilTempC: transformers[0]?.oilTempC || 58.2,
       t1WindingTempC: transformers[0]?.windingTempC || 66.4,
       t2OilTempC: transformers[1]?.oilTempC || 55.6,
@@ -239,21 +289,30 @@ ${handoverNotes}`;
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={handlePrint}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold uppercase flex items-center gap-1.5 transition cursor-pointer shadow-xs"
-              title="Print official shift handover report (formatted for A4 paper)"
+              onClick={handleExportCSV}
+              className="px-3 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-xs font-bold uppercase flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+              title="Download Operator Shift Report as CSV"
             >
-              <Printer className="w-3.5 h-3.5 text-sky-400" />
-              <span>Print Report</span>
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Download CSV</span>
             </button>
 
             <button
-              onClick={handleExportCSV}
-              className="px-3 py-1.5 rounded-lg bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-xs font-bold uppercase flex items-center gap-1.5 transition cursor-pointer shadow-xs"
-              title="Download CSV file for spreadsheet audit"
+              onClick={handleDownloadPDF}
+              className="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 text-xs font-bold uppercase flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+              title="Download Operator Shift Report as PDF"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Export CSV</span>
+              <FileDown className="w-3.5 h-3.5 text-rose-400" />
+              <span>Download PDF</span>
+            </button>
+
+            <button
+              onClick={handlePrint}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold uppercase flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+              title="Print official shift handover report"
+            >
+              <Printer className="w-3.5 h-3.5 text-sky-400" />
+              <span>Print</span>
             </button>
 
             <button
@@ -262,7 +321,7 @@ ${handoverNotes}`;
               title="Copy formatted dispatch text summary for WhatsApp / SMS"
             >
               <Copy className="w-3.5 h-3.5 text-amber-400" />
-              <span>Copy Dispatch Summary</span>
+              <span>Copy Summary</span>
             </button>
           </div>
         </div>

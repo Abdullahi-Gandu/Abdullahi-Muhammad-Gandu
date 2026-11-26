@@ -10,12 +10,15 @@ import {
   PhoneCall,
   Clock,
   User,
+  Download,
+  FileDown,
 } from 'lucide-react';
 import { useDispatch } from '../context/DispatchContext';
 import { DispatchLogEntry } from '../types/dispatch';
+import { downloadCSV, exportDispatchLogbookPDF } from '../utils/reportExporter';
 
 export const DispatchLogbook: React.FC = () => {
-  const { logs, addLogEntry } = useDispatch();
+  const { logs, addLogEntry, activeOperator } = useDispatch();
 
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
@@ -49,27 +52,31 @@ export const DispatchLogbook: React.FC = () => {
     setIsAddingEntry(false);
   };
 
-  const handleExportCSV = () => {
+  const handleDownloadCSV = () => {
     const headers = ['Timestamp', 'Operator ID', 'Operator Name', 'Category', 'Action', 'Equipment', 'Details'];
-    const rows = logs.map((l) => [
-      `"${l.timestamp}"`,
-      `"${l.operatorId}"`,
-      `"${l.operatorName || ''}"`,
-      `"${l.category}"`,
-      `"${l.action}"`,
-      `"${l.equipment}"`,
-      `"${l.details.replace(/"/g, '""')}"`,
+    const rows = filteredLogs.map((l) => [
+      l.timestamp,
+      l.operatorId,
+      l.operatorName || '',
+      l.category,
+      l.action,
+      l.equipment,
+      l.details,
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `gridpulse_dispatch_log_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCSV(
+      `FutureX_Dispatch_Logbook_${new Date().toISOString().slice(0, 10)}.csv`,
+      headers,
+      rows
+    );
+  };
+
+  const handleDownloadPDF = () => {
+    exportDispatchLogbookPDF({
+      logs: filteredLogs,
+      operatorName: `${activeOperator.name} (${activeOperator.id})`,
+      filterLabel: filterCategory,
+    });
   };
 
   return (
@@ -81,26 +88,35 @@ export const DispatchLogbook: React.FC = () => {
             System Dispatch Official Shift Logbook
           </h2>
           <span className="text-[11px] text-slate-400">
-            // OPERATOR: DSP-OP-449
+            // OPERATOR: {activeOperator.id}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsAddingEntry(true)}
-            className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold uppercase tracking-wider transition flex items-center gap-1.5 shadow"
+            className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold uppercase tracking-wider transition flex items-center gap-1.5 shadow cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Log Entry</span>
           </button>
 
           <button
-            onClick={handleExportCSV}
-            className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition flex items-center gap-1.5 border border-slate-700"
-            title="Export shift logs to CSV"
+            onClick={handleDownloadCSV}
+            className="px-2.5 py-1.5 rounded bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 text-xs font-bold uppercase transition flex items-center gap-1.5 border border-emerald-700 cursor-pointer"
+            title="Download Dispatch Shift Logbook as CSV"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Export CSV</span>
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Download CSV</span>
+          </button>
+
+          <button
+            onClick={handleDownloadPDF}
+            className="px-2.5 py-1.5 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-xs font-bold uppercase transition flex items-center gap-1.5 border border-rose-700 cursor-pointer"
+            title="Download Dispatch Shift Logbook as PDF"
+          >
+            <FileDown className="w-3.5 h-3.5 text-rose-400" />
+            <span>Download PDF</span>
           </button>
         </div>
       </div>

@@ -14,9 +14,11 @@ import {
   Eye,
   EyeOff,
   Zap,
+  QrCode,
 } from 'lucide-react';
 import { useDispatch } from '../context/DispatchContext';
 import { OperatorProfile } from '../types/dispatch';
+import { QrOperatorAuthCard } from './QrOperatorAuthCard';
 
 interface OperatorLoginModalProps {
   isOpen: boolean;
@@ -37,7 +39,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({ isOpen, 
   const [showPin, setShowPin] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [successMsg, setSuccessMsg] = useState<string>('');
-  const [isSwitchingUser, setIsSwitchingUser] = useState<boolean>(false);
+  const [authMode, setAuthMode] = useState<'PIN' | 'QR'>('PIN');
 
   useEffect(() => {
     if (isOpen) {
@@ -45,7 +47,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({ isOpen, 
       setPin('');
       setErrorMsg('');
       setSuccessMsg('');
-      setIsSwitchingUser(!isLoggedIn);
+      setAuthMode('PIN');
     }
   }, [isOpen, activeOperator.id, isLoggedIn]);
 
@@ -155,6 +157,44 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({ isOpen, 
             </div>
           )}
 
+          {/* Auth Mode Switcher: PIN Pad vs Mobile QR Code Scan */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setAuthMode('PIN')}
+              className={`py-2 rounded-lg font-bold uppercase flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                authMode === 'PIN'
+                  ? 'bg-sky-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>PIN Keypad</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode('QR')}
+              className={`py-2 rounded-lg font-bold uppercase flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                authMode === 'QR'
+                  ? 'bg-sky-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Mobile QR Scan</span>
+            </button>
+          </div>
+
+          {authMode === 'QR' ? (
+            <QrOperatorAuthCard
+              suggestedOperatorId={selectedOpId}
+              compact
+              onAuthenticated={(_opId, opName) => {
+                setSuccessMsg(`Authenticated via mobile QR as ${opName}.`);
+              }}
+            />
+          ) : (
+            <>
           {/* Operator Selection */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -343,6 +383,8 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({ isOpen, 
               )}
             </div>
           </form>
+            </>
+          )}
         </div>
       </div>
     </div>

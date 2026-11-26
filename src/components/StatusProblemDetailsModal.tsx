@@ -317,7 +317,7 @@ export const StatusProblemDetailsModal: React.FC<StatusProblemDetailsModalProps>
 
                 <div className="p-2 rounded bg-slate-950/60 border border-slate-800/80">
                   <span className="text-slate-400 block text-[10px]">SF6 GAS PRESSURE</span>
-                  <span className="font-bold text-sky-400">6.2 bar (Safe Quenching Pressure)</span>
+                  <span className="font-bold text-sky-400">{metrics.sf6GasPressureBar} bar (Safe Quenching Pressure)</span>
                 </div>
               </div>
 
